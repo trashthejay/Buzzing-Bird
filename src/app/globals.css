@@ -1,0 +1,81 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  background: #fbfaf7;
+  color: #20231f;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+@layer components {
+  .nav-link {
+    @apply inline-flex min-h-10 items-center gap-2 rounded-md border border-transparent px-3 py-2 font-medium text-stone-700 transition hover:border-warm-line hover:bg-stone-50 hover:text-warm-ink;
+  }
+
+  .mobile-nav-link {
+    @apply inline-flex min-h-14 flex-col items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-stone-700 transition active:bg-forest-light active:text-forest;
+  }
+
+  .btn-primary {
+    @apply inline-flex min-h-11 items-center gap-2 rounded-md bg-forest px-4 py-2 text-sm font-semibold text-white transition hover:bg-forest-dark disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .btn-secondary {
+    @apply inline-flex min-h-11 items-center gap-2 rounded-md border border-warm-line bg-white px-4 py-2 text-sm font-semibold text-warm-ink transition hover:border-forest hover:text-forest disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .btn-danger {
+    @apply inline-flex min-h-11 items-center gap-2 rounded-md border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .idea-card {
+    @apply rounded-lg border border-warm-line bg-white p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-forest/40;
+  }
+
+  .category-tag {
+    @apply inline-flex items-center gap-1.5 rounded-md bg-forest-light px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-forest;
+  }
+
+  .chip {
+    @apply rounded-md border border-warm-line bg-stone-50 px-2.5 py-1 text-xs font-medium text-stone-700;
+  }
+
+  .field-label {
+    @apply text-sm font-semibold text-warm-ink;
+  }
+
+  .field-input {
+    @apply mt-2 min-h-11 w-full rounded-md border border-warm-line bg-white px-3 py-2 text-sm text-warm-ink outline-none transition placeholder:text-stone-400 focus:border-forest focus:ring-2 focus:ring-forest/15;
+  }
+
+  .page-shell {
+    @apply mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:py-10;
+  }
+
+  .section-title {
+    @apply text-2xl font-bold text-warm-ink sm:text-3xl;
+  }
+}
+
+.line-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

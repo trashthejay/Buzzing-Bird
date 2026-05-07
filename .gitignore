@@ -1,0 +1,16 @@
+.DS_Store
+node_modules
+.next
+out
+.firebase
+dist
+coverage
+.env
+.env*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+firebase-debug.log
+firestore-debug.log
+ui-debug.log

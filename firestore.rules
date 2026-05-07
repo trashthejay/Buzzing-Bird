@@ -1,0 +1,204 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function userExists(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid));
+    }
+
+    function userRole(uid) {
+      return signedIn() && userExists(uid)
+        ? get(/databases/$(database)/documents/users/$(uid)).data.role
+        : "pending";
+    }
+
+    function isAdmin() {
+      return signedIn() && userRole(request.auth.uid) == "admin";
+    }
+
+    function isApprovedReader() {
+      return signedIn() && userRole(request.auth.uid) in ["greenrain", "mentor", "admin"];
+    }
+
+    function affectedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    function validUserKeys() {
+      return request.resource.data.keys().hasOnly([
+        "email",
+        "displayName",
+        "photoURL",
+        "phone",
+        "role",
+        "preferredContact",
+        "approvedAt",
+        "approvedBy",
+        "createdAt",
+        "updatedAt"
+      ]);
+    }
+
+    function userAdminFieldsUnchanged() {
+      return !affectedKeys().hasAny(["role", "approvedAt", "approvedBy"]);
+    }
+
+    function ownerCanSavePublicProfile(uid) {
+      return userRole(uid) in ["greenrain", "mentor"] || request.resource.data.isPublic == false;
+    }
+
+    function validGreenrainProfileKeys() {
+      return request.resource.data.keys().hasOnly([
+        "name",
+        "photo",
+        "university",
+        "major",
+        "degree",
+        "yearsExperience",
+        "careerInterests",
+        "helpNeeded",
+        "bio",
+        "linkedinUrl",
+        "resumeUrl",
+        "portfolioUrl",
+        "introLetterUrl",
+        "visaStatus",
+        "keywords",
+        "isPublic",
+        "updatedAt"
+      ]);
+    }
+
+    function validMentorProfileKeys() {
+      return request.resource.data.keys().hasOnly([
+        "name",
+        "photo",
+        "company",
+        "jobTitle",
+        "industry",
+        "yearsExperience",
+        "expertise",
+        "canHelp",
+        "bio",
+        "linkedinUrl",
+        "isPublic",
+        "updatedAt"
+      ]);
+    }
+
+    function validConnectionKeys() {
+      return request.resource.data.keys().hasOnly([
+        "greenrainId",
+        "mentorId",
+        "status",
+        "initiatedBy",
+        "introMessage",
+        "createdAt",
+        "respondedAt"
+      ]);
+    }
+
+    function isConnectionParticipant(data) {
+      return signedIn()
+        && (request.auth.uid == data.greenrainId || request.auth.uid == data.mentorId);
+    }
+
+    function acceptedConnectionExists(greenrainId, mentorId) {
+      let connectionId = greenrainId + "_" + mentorId;
+      return exists(/databases/$(database)/documents/connections/$(connectionId))
+        && get(/databases/$(database)/documents/connections/$(connectionId)).data.status == "accepted";
+    }
+
+    function isAcceptedConnectionPartner(uid) {
+      return signedIn()
+        && (
+          (userRole(request.auth.uid) == "greenrain"
+            && userRole(uid) == "mentor"
+            && acceptedConnectionExists(request.auth.uid, uid))
+          ||
+          (userRole(request.auth.uid) == "mentor"
+            && userRole(uid) == "greenrain"
+            && acceptedConnectionExists(uid, request.auth.uid))
+        );
+    }
+
+    match /users/{uid} {
+      allow read: if isAdmin() || isOwner(uid) || isAcceptedConnectionPartner(uid);
+
+      allow create: if isOwner(uid)
+        && request.resource.data.role == "pending"
+        && validUserKeys();
+
+      allow update: if isAdmin()
+        || (isOwner(uid) && validUserKeys() && userAdminFieldsUnchanged());
+
+      allow delete: if isAdmin();
+    }
+
+    match /greenrain_profiles/{uid} {
+      allow read: if isAdmin()
+        || isOwner(uid)
+        || (isApprovedReader() && resource.data.isPublic == true);
+
+      allow create, update: if isAdmin()
+        || (isOwner(uid)
+          && userRole(uid) in ["pending", "greenrain"]
+          && validGreenrainProfileKeys()
+          && ownerCanSavePublicProfile(uid));
+
+      allow delete: if isAdmin() || isOwner(uid);
+    }
+
+    match /mentor_profiles/{uid} {
+      allow read: if isAdmin()
+        || isOwner(uid)
+        || (isApprovedReader() && resource.data.isPublic == true);
+
+      allow create, update: if isAdmin()
+        || (isOwner(uid)
+          && userRole(uid) in ["pending", "mentor"]
+          && validMentorProfileKeys()
+          && ownerCanSavePublicProfile(uid));
+
+      allow delete: if isAdmin() || isOwner(uid);
+    }
+
+    match /connections/{docId} {
+      allow read: if isAdmin() || isConnectionParticipant(resource.data);
+
+      allow create: if isApprovedReader()
+        && validConnectionKeys()
+        && docId == request.resource.data.greenrainId + "_" + request.resource.data.mentorId
+        && request.resource.data.status == "requested"
+        && request.resource.data.initiatedBy == request.auth.uid
+        && request.resource.data.greenrainId != request.resource.data.mentorId
+        && isConnectionParticipant(request.resource.data)
+        && userRole(request.resource.data.greenrainId) == "greenrain"
+        && userRole(request.resource.data.mentorId) == "mentor";
+
+      allow update: if isAdmin()
+        || (isConnectionParticipant(resource.data)
+          && validConnectionKeys()
+          && request.auth.uid != resource.data.initiatedBy
+          && request.resource.data.greenrainId == resource.data.greenrainId
+          && request.resource.data.mentorId == resource.data.mentorId
+          && request.resource.data.initiatedBy == resource.data.initiatedBy
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.status in ["accepted", "declined"]);
+
+      allow delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if isAdmin();
+    }
+  }
+}
